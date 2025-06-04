@@ -4,11 +4,11 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { UsersRepository } from 'src/shared/database/repositories/users.repository';
-import { AuthenticateDto } from './dto/authenticate.dto';
 import { compare, hash } from 'bcryptjs';
 import { JwtService } from '@nestjs/jwt';
-import { SignupDto } from './dto/signup.dto';
 import { TransactionType } from '@prisma/client';
+import { SignupDto } from './dto/signup';
+import { SigninDto } from './dto/signin';
 
 @Injectable()
 export class AuthService {
@@ -16,21 +16,6 @@ export class AuthService {
     private readonly usersRepository: UsersRepository,
     private readonly jwtService: JwtService,
   ) {}
-
-  async authenticate(authenticateDto: AuthenticateDto) {
-    const { email, password } = authenticateDto;
-    const user = await this.usersRepository.findUnique({
-      where: { email },
-    });
-    if (!user) throw new UnauthorizedException('Invalid credentials.');
-
-    const isPasswordValid = await compare(password, user.password);
-    if (!isPasswordValid)
-      throw new UnauthorizedException('Invalid credentials.');
-
-    const acessToken = await this.jwtService.signAsync({ sub: user.id });
-    return { acessToken };
-  }
 
   async signup(signupDto: SignupDto) {
     const emailTaken = await this.usersRepository.findUnique({
@@ -68,6 +53,25 @@ export class AuthService {
       },
     });
 
-    return { name: user.name, email: user.email };
+    const acessToken = await this.generateAcessToken(user.id);
+    return { acessToken };
+  }
+
+  async signin(signinDto: SigninDto) {
+    const { email, password } = signinDto;
+    const user = await this.usersRepository.findUnique({
+      where: { email },
+    });
+    if (!user) throw new UnauthorizedException('Invalid credentials.');
+
+    const isPasswordValid = await compare(password, user.password);
+    if (!isPasswordValid)
+      throw new UnauthorizedException('Invalid credentials.');
+    const acessToken = await this.generateAcessToken(user.id);
+    return { acessToken };
+  }
+
+  private generateAcessToken(userId: string) {
+    return this.jwtService.signAsync({ sub: userId });
   }
 }
