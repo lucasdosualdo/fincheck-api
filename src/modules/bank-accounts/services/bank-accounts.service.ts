@@ -1,12 +1,14 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { CreateBankAccountDto } from './dto/create-bank-account.dto';
-import { UpdateBankAccountDto } from './dto/update-bank-account.dto';
+import { Injectable } from '@nestjs/common';
+import { CreateBankAccountDto } from '../dto/create-bank-account.dto';
+import { UpdateBankAccountDto } from '../dto/update-bank-account.dto';
 import { BankAccountsRepository } from 'src/shared/database/repositories/bank-accounts.repository';
+import { ValidateBankAccountOwnershipService } from './validade-bank-account-ownership.service';
 
 @Injectable()
 export class BankAccountsService {
   constructor(
     private readonly bankAcocuntsRepository: BankAccountsRepository,
+    private readonly validateBankAccountOwnershipService: ValidateBankAccountOwnershipService,
   ) {}
 
   async create(userId: string, createBankAccountDto: CreateBankAccountDto) {
@@ -31,14 +33,10 @@ export class BankAccountsService {
     bankAccountId: string,
     updateBankAccountDto: UpdateBankAccountDto,
   ) {
-    const bankAccount = await this.bankAcocuntsRepository.findFirst({
-      where: {
-        id: bankAccountId,
-        userId,
-      },
-    });
-
-    if (!bankAccount) throw new NotFoundException('Bank account not found.');
+    await this.validateBankAccountOwnershipService.validate(
+      userId,
+      bankAccountId,
+    );
 
     const { color, initialBalance, name, type } = updateBankAccountDto;
     return this.bankAcocuntsRepository.update({
@@ -54,7 +52,18 @@ export class BankAccountsService {
     });
   }
 
-  remove(id: number) {
-    return `This action removes a #${id} bankAccount`;
+  async remove(userId: string, bankAccountId: string) {
+    await this.validateBankAccountOwnershipService.validate(
+      userId,
+      bankAccountId,
+    );
+
+    await this.bankAcocuntsRepository.delete({
+      where: {
+        id: bankAccountId,
+      },
+    });
+
+    return null;
   }
 }
