@@ -25,7 +25,28 @@ export class BankAccountsService {
   }
 
   async findAllByUserId(userId: string) {
-    return this.bankAcocuntsRepository.findMany({ where: { userId } });
+    const bankAccounts = await this.bankAcocuntsRepository.findMany({
+      where: { userId },
+      include: {
+        transactions: {
+          select: {
+            type: true,
+            value: true,
+          },
+        },
+      },
+    });
+
+    return bankAccounts.map(({ transactions, ...bankAccount }) => {
+      const transactionsTotalValue = transactions.reduce((acc, curr) => {
+        return curr.type === 'INCOME' ? acc + curr.value : acc - curr.value;
+      }, 0);
+
+      return {
+        ...bankAccount,
+        currentBalance: bankAccount.initialBalance + transactionsTotalValue,
+      };
+    });
   }
 
   async update(
